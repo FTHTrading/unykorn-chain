@@ -1,12 +1,11 @@
 // Daily public checkpoint: write a 32-byte digest of UnyKorn Chain's state to Base mainnet, so anyone can check
 // later that the chain was not rewritten. The digest covers chainId, block number, block hash and the latest root of
 // every stream. One zero-value transaction from a dedicated checkpoint wallet to itself (no contract, no tokens).
-// NOT SCHEDULED: spending Base ETH needs Kevan's approval. Run with --dry-run to see the digest and cost estimate.
+// Funded and approved by Kevan 2026-10-10 ($2 of ETH on Base). Runs daily on the Oracle host. --dry-run shows digest and cost only.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, Wallet, Contract, id as keccakText, keccak256, toUtf8Bytes, formatEther } from "ethers";
-import { desk } from "./core.mjs";
 
 const UNY_RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
 const BASE_RPC = process.env.BASE_RPC || "https://mainnet.base.org";
@@ -38,4 +37,3 @@ if (balance < maxCost) throw new Error("checkpoint wallet has too little ETH on 
 const tx = await wallet.sendTransaction({ to: wallet.address, value: 0, data, gasLimit: gas + 5000n });
 const receipt = await tx.wait(1, 120000);
 console.log(new Date().toISOString(), `checkpoint on Base: block ${block.number} digest ${digest} tx ${receipt.hash}`);
-await desk("/api/ledger/heartbeat", { height: block.number, failed: [] });

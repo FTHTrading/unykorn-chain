@@ -1,0 +1,32 @@
+[Unit]
+Description=UnyKorn Chain daily checkpoint to Base mainnet
+After=network-online.target unykorn-chain@1.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=unykorn-anchor
+Group=unykorn-anchor
+WorkingDirectory=/opt/unykorn-chain/anchor
+Environment=UNYKORN_RPC=http://100.81.127.25:8545
+Environment=BASE_RPC=https://mainnet.base.org
+Environment=CHECKPOINT_KEYSTORE=/etc/unykorn-chain/anchor/base-checkpoint.keystore.json
+Environment=CHECKPOINT_PASSWORD_FILE=/etc/unykorn-chain/anchor/base-checkpoint.pw
+ExecStart=/usr/bin/node /opt/unykorn-chain/anchor/checkpoint-base.mjs
+TimeoutStartSec=300
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+===
+[Unit]
+Description=Daily UnyKorn Chain checkpoint to Base
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target
