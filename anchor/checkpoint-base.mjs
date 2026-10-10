@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, Wallet, Contract, id as keccakText, keccak256, toUtf8Bytes, formatEther } from "ethers";
+import { desk } from "./core.mjs";
 
 const UNY_RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
 const BASE_RPC = process.env.BASE_RPC || "https://mainnet.base.org";
@@ -37,3 +38,5 @@ if (balance < maxCost) throw new Error("checkpoint wallet has too little ETH on 
 const tx = await wallet.sendTransaction({ to: wallet.address, value: 0, data, gasLimit: gas + 5000n });
 const receipt = await tx.wait(1, 120000);
 console.log(new Date().toISOString(), `checkpoint on Base: block ${block.number} digest ${digest} tx ${receipt.hash}`);
+// Publish the preimage so anyone can recompute the digest and compare it with the Base transaction.
+await desk("/api/ledger/checkpoint", { block: block.number, block_hash: block.hash, digest, summary: canonical, base_tx: receipt.hash, base_block: receipt.blockNumber });
