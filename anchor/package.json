@@ -1,1 +1,11 @@
-{"name":"unykorn-anchor","private":true,"type":"module","scripts":{"test":"node --test lib.test.mjs"}}
+{
+  "name": "unykorn-anchor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test lib.test.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.13.4"
+  }
+}

@@ -1,0 +1,35 @@
+[Unit]
+Description=UnyKorn Chain anchor: record desk, x402/MPP receipts and ERC-8004 cards on chain
+After=network-online.target unykorn-chain@1.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=unykorn-anchor
+Group=unykorn-anchor
+WorkingDirectory=/opt/unykorn-chain/anchor
+Environment=UNYKORN_RPC=http://100.81.127.25:8545
+Environment=ANCHOR_SECRETS_DIR=/etc/unykorn-chain/anchor
+Environment=ANCHOR_KEYSTORE=/etc/unykorn-chain/anchor/keystore.json
+Environment=ANCHOR_STATE_DIR=/var/lib/unykorn-anchor
+ExecStart=/usr/bin/node /opt/unykorn-chain/anchor/anchor-all.mjs
+TimeoutStartSec=600
+MemoryMax=400M
+CPUWeight=20
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/unykorn-anchor
+===
+[Unit]
+Description=Run the UnyKorn Chain anchor every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target
