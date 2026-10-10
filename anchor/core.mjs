@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { leafOf, merkleRoot } from "./lib.mjs";
 
 export const DESK = "https://desk.unykorn.org";
-export const RPC = process.env.UNYKORN_RPC || "http://127.0.0.1:8545";
+export const RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545"; // validators run on the Oracle rail host since 2026-10-10
 export const CONTRACT = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
 export const CHAIN_ID = 37332;
 const ACCOUNT = "unykorn-anchor"; // Foundry keystore in ~/.foundry/keystores

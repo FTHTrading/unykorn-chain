@@ -1,0 +1,24 @@
+[Unit]
+Description=UnyKorn Chain validator node %i (Besu QBFT, chainId 37332)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=besu
+Group=besu
+EnvironmentFile=/etc/unykorn-chain/node%i.env
+Environment=BESU_OPTS=-Xmx640m
+ExecStart=/opt/unykorn-chain/besu/bin/besu --data-path=/opt/unykorn-chain/node%i/data --genesis-file=/opt/unykorn-chain/genesis.json --node-private-key-file=/opt/unykorn-chain/node%i/data/key --rpc-http-enabled --rpc-http-host=${RPC_HOST} --rpc-http-port=${RPC_PORT} --rpc-http-api=ETH,NET,QBFT,WEB3,TXPOOL --host-allowlist=${ALLOW} --min-gas-price=0 --p2p-host=127.0.0.1 --p2p-port=${P2P_PORT} --nat-method=NONE --profile=ENTERPRISE $BOOT
+Restart=always
+RestartSec=10
+MemoryMax=1100M
+CPUWeight=20
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/unykorn-chain
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
