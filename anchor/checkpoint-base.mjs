@@ -1,0 +1,41 @@
+// Daily public checkpoint: write a 32-byte digest of UnyKorn Chain's state to Base mainnet, so anyone can check
+// later that the chain was not rewritten. The digest covers chainId, block number, block hash and the latest root of
+// every stream. One zero-value transaction from a dedicated checkpoint wallet to itself (no contract, no tokens).
+// NOT SCHEDULED: spending Base ETH needs Kevan's approval. Run with --dry-run to see the digest and cost estimate.
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { JsonRpcProvider, Wallet, Contract, id as keccakText, keccak256, toUtf8Bytes, formatEther } from "ethers";
+import { desk } from "./core.mjs";
+
+const UNY_RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
+const BASE_RPC = process.env.BASE_RPC || "https://mainnet.base.org";
+const REGISTRY = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
+const KEYSTORE = process.env.CHECKPOINT_KEYSTORE || join(homedir(), ".unykorn", "base-checkpoint.keystore.json");
+const PASSWORD = process.env.CHECKPOINT_PASSWORD_FILE || join(homedir(), ".unykorn", "base-checkpoint.pw");
+const dry = process.argv.includes("--dry-run");
+
+const uny = new JsonRpcProvider(UNY_RPC, 37332, { staticNetwork: true });
+const reg = new Contract(REGISTRY, ["function latestRoot(bytes32) view returns (bytes32)", "function seqOf(bytes32) view returns (uint256)"], uny);
+const block = await uny.getBlock("latest");
+const streams = {};
+for (const s of ["desk", "rail", "agents"]) streams[s] = { seq: Number(await reg.seqOf(keccakText(s))), root: await reg.latestRoot(keccakText(s)) };
+const summary = { chain: "UnyKorn Chain", chainId: 37332, registry: REGISTRY, block: block.number, blockHash: block.hash, streams };
+const canonical = JSON.stringify(summary);
+const digest = keccak256(toUtf8Bytes(canonical));
+// calldata: "UNYKORN1" marker (8 bytes) + digest (32 bytes) + block number (8 bytes)
+const data = "0x" + Buffer.from("UNYKORN1").toString("hex") + digest.slice(2) + block.number.toString(16).padStart(16, "0");
+
+const base = new JsonRpcProvider(BASE_RPC, 8453, { staticNetwork: true });
+const wallet = (await Wallet.fromEncryptedJson(readFileSync(KEYSTORE, "utf8"), readFileSync(PASSWORD, "utf8").trim())).connect(base);
+const fee = await base.getFeeData();
+const gas = await base.estimateGas({ from: wallet.address, to: wallet.address, value: 0, data });
+const maxCost = gas * (fee.maxFeePerGas || fee.gasPrice);
+const balance = await base.getBalance(wallet.address);
+console.log(JSON.stringify({ wallet: wallet.address, block: block.number, digest, gas: gas.toString(), max_cost_eth: formatEther(maxCost), balance_eth: formatEther(balance) }));
+if (dry) process.exit(0);
+if (balance < maxCost) throw new Error("checkpoint wallet has too little ETH on Base");
+const tx = await wallet.sendTransaction({ to: wallet.address, value: 0, data, gasLimit: gas + 5000n });
+const receipt = await tx.wait(1, 120000);
+console.log(new Date().toISOString(), `checkpoint on Base: block ${block.number} digest ${digest} tx ${receipt.hash}`);
+await desk("/api/ledger/heartbeat", { height: block.number, failed: [] });

@@ -33,6 +33,11 @@ async function registry() {
   return _registry;
 }
 
+export async function chainHeight() {
+  const provider = new JsonRpcProvider(RPC, CHAIN_ID, { staticNetwork: true });
+  return provider.getBlockNumber();
+}
+
 export async function desk(path, body) {
   const r = await fetch(DESK + path, {
     method: body ? "POST" : "GET",

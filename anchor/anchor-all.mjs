@@ -1,5 +1,5 @@
 // Every 15 minutes: record new desk activity, new x402/MPP payment receipts and changed ERC-8004 agent cards on UnyKorn Chain.
-import { anchorBatch, desk, loadState, saveState } from "./core.mjs";
+import { anchorBatch, desk, loadState, saveState, chainHeight } from "./core.mjs";
 import { sha256, canonical } from "./lib.mjs";
 
 const RAIL = "https://twin.unykorn.org";
@@ -74,8 +74,14 @@ async function agentsStream() {
   saveState("agents", state);
 }
 
-let failed = 0;
+const failed = [];
 for (const [name, fn] of [["desk", deskStream], ["rail", railStream], ["agents", agentsStream]]) {
-  try { await fn(); } catch (e) { failed++; console.error(new Date().toISOString(), `${name} stream failed: ${e.message}`); }
+  try { await fn(); } catch (e) { failed.push(name); console.error(new Date().toISOString(), `${name} stream failed: ${e.message}`); }
 }
-process.exitCode = failed ? 1 : 0;
+// Heartbeat: lets the desk (and the AWS watchdog through /api/chain-health) alarm if blocks stop or recording fails.
+try {
+  const height = await chainHeight();
+  await desk("/api/ledger/heartbeat", { height, failed });
+  console.log(new Date().toISOString(), `heartbeat: block ${height}${failed.length ? ", failed: " + failed.join(",") : ""}`);
+} catch (e) { failed.push("heartbeat"); console.error(new Date().toISOString(), `heartbeat failed: ${e.message}`); }
+process.exitCode = failed.length ? 1 : 0;
