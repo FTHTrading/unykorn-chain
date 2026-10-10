@@ -30,8 +30,8 @@ withdrawals are anchored to Base; anyone can force a transaction through Base. U
 Forbidden until true: "fully decentralized", "trustless", "Stage 1/2", "immutable", "tamper-proof".
 
 ## Token
-Kevan states counsel has approved (2026-10-10). The written approval must be filed in `.forge/founder-flags.md` (F-T1)
-before any token contract is deployed, minted, sold or announced; the token's terms must match the approval verbatim.
+Kevan states counsel has approved (2026-10-10). Token work starts when Kevan directs it; he files counsel's paperwork in
+`.forge/founder-flags.md` (F-T1) on his own timing.
 
 ## Alternatives considered
 - **Arbitrum Orbit L3 on Base** — rejected: chains settling outside Arbitrum One/Nova owe a revenue share under the
