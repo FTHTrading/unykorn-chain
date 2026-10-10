@@ -1,0 +1,1 @@
+{"name":"unykorn-anchor","private":true,"type":"module","scripts":{"test":"node --test lib.test.mjs"}}

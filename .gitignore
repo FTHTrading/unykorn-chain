@@ -1,0 +1,8 @@
+devnet/networkFiles/
+devnet/data*/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+node_modules/
+*.key
+*.pw

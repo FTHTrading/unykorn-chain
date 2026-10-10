@@ -1,0 +1,108 @@
+# UnyKorn Chain local devnet: 4 QBFT validators (Besu 24.12.2). Test keys only - never reuse in production.
+services:
+  node1:
+    image: hyperledger/besu:24.12.2
+    container_name: unykorn-chain-node1
+    restart: unless-stopped
+    command:
+      - --data-path=/opt/besu/data
+      - --genesis-file=/opt/besu/genesis.json
+      - --node-private-key-file=/opt/besu/data/key
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT,WEB3,TXPOOL
+      - --rpc-http-cors-origins=*
+      - --host-allowlist=*
+      - --min-gas-price=0
+      - --p2p-host=172.30.0.11
+      - --profile=ENTERPRISE
+    volumes:
+      - ./genesis.json:/opt/besu/genesis.json:ro
+      - ./node1/data:/opt/besu/data
+    ports:
+      - "127.0.0.1:8545:8545"
+    networks:
+      chain:
+        ipv4_address: 172.30.0.11
+  node2:
+    image: hyperledger/besu:24.12.2
+    container_name: unykorn-chain-node2
+    restart: unless-stopped
+    command:
+      - --data-path=/opt/besu/data
+      - --genesis-file=/opt/besu/genesis.json
+      - --node-private-key-file=/opt/besu/data/key
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT,WEB3,TXPOOL
+      - --rpc-http-cors-origins=*
+      - --host-allowlist=*
+      - --min-gas-price=0
+      - --p2p-host=172.30.0.12
+      - --profile=ENTERPRISE
+      - --bootnodes=enode://736b5a3891800f570b220cdccdb398ec4a919fa7f95aaa33d860872f892a7857d3e9663d7cc76e4c4875a475563e6ec425540b6cb87975201b7ccedacd7dc887@172.30.0.11:30303
+    volumes:
+      - ./genesis.json:/opt/besu/genesis.json:ro
+      - ./node2/data:/opt/besu/data
+    ports:
+      - "127.0.0.1:8546:8545"
+    networks:
+      chain:
+        ipv4_address: 172.30.0.12
+  node3:
+    image: hyperledger/besu:24.12.2
+    container_name: unykorn-chain-node3
+    restart: unless-stopped
+    command:
+      - --data-path=/opt/besu/data
+      - --genesis-file=/opt/besu/genesis.json
+      - --node-private-key-file=/opt/besu/data/key
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT,WEB3,TXPOOL
+      - --rpc-http-cors-origins=*
+      - --host-allowlist=*
+      - --min-gas-price=0
+      - --p2p-host=172.30.0.13
+      - --profile=ENTERPRISE
+      - --bootnodes=enode://736b5a3891800f570b220cdccdb398ec4a919fa7f95aaa33d860872f892a7857d3e9663d7cc76e4c4875a475563e6ec425540b6cb87975201b7ccedacd7dc887@172.30.0.11:30303
+    volumes:
+      - ./genesis.json:/opt/besu/genesis.json:ro
+      - ./node3/data:/opt/besu/data
+    ports:
+      - "127.0.0.1:8547:8545"
+    networks:
+      chain:
+        ipv4_address: 172.30.0.13
+  node4:
+    image: hyperledger/besu:24.12.2
+    container_name: unykorn-chain-node4
+    restart: unless-stopped
+    command:
+      - --data-path=/opt/besu/data
+      - --genesis-file=/opt/besu/genesis.json
+      - --node-private-key-file=/opt/besu/data/key
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT,WEB3,TXPOOL
+      - --rpc-http-cors-origins=*
+      - --host-allowlist=*
+      - --min-gas-price=0
+      - --p2p-host=172.30.0.14
+      - --profile=ENTERPRISE
+      - --bootnodes=enode://736b5a3891800f570b220cdccdb398ec4a919fa7f95aaa33d860872f892a7857d3e9663d7cc76e4c4875a475563e6ec425540b6cb87975201b7ccedacd7dc887@172.30.0.11:30303
+    volumes:
+      - ./genesis.json:/opt/besu/genesis.json:ro
+      - ./node4/data:/opt/besu/data
+    ports:
+      - "127.0.0.1:8548:8545"
+    networks:
+      chain:
+        ipv4_address: 172.30.0.14
+
+networks:
+  chain:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
