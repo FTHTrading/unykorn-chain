@@ -1,0 +1,8 @@
+{
+  "name": "unykorn-chain-contracts",
+  "private": true,
+  "description": "Solidity dependencies for UnyKorn Chain contracts (exact pins; install with npm ci)",
+  "dependencies": {
+    "@openzeppelin/contracts": "5.7.0"
+  }
+}
