@@ -1,5 +1,11 @@
 # AWS node `unykorn-node-use1`: second location for both UnyKorn chains
 
+> **Superseded in part (2026-10-11 ~05:30Z), see `aws-node-euw1.md`.** The EVM validator set is now
+> 5 = Oracle n1, n2, n3 + Virginia + Ireland (`0x74b56b7b…a35c`). Oracle n4 was voted out at block
+> 37208 and runs as a follower. The quorum notes in section 4 and the "vote AWS out from nodes 2–4"
+> rollback in section 6 are out of date: n4's votes no longer count. Use the rollback table in
+> `aws-node-euw1.md` section 8. Virginia's enode ends in `…36bf`, not `…d732`.
+
 Status (2026-10-11 ~05:00Z): REAL, running. Kevan approved spreading validators across locations
 (relayed through the Operator). Everything below was done and verified on this date unless marked
 PLANNED.
