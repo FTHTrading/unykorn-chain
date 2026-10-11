@@ -1,5 +1,10 @@
 # AWS node `unykorn-node-euw1`: third location for both UnyKorn chains
 
+> **Superseded in part (2026-10-11 ~06:25Z), see `aws-node-b.md`.** The EVM validator set is now
+> 2/2/2 = Oracle n1, n2 + Virginia `use1`, `use1b` + Ireland `euw1`, `euw1b` (n=6, quorum 4). Oracle
+> n3 was voted out at block 38968 and runs as a follower. Sections 3–5 and the rollback table in
+> section 8 describe the earlier 3/1/1 state. Use the rollback table in `aws-node-b.md` section 7.
+
 Status (2026-10-11 ~05:30Z): REAL, running. Kevan approved ("proceed full access"). It is built the same
 way as `unykorn-node-use1` (see `aws-node-use1.md`), and those safety rules apply here as written. This
 file covers only what is different, plus the new EVM validator layout. Everything below was done and
