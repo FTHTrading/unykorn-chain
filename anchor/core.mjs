@@ -4,11 +4,17 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, Wallet, Contract, id as keccakText } from "ethers";
-import { leafOf, merkleRoot } from "./lib.mjs";
+import { leafOf, merkleRoot, deskSeq } from "./lib.mjs";
 
 export const DESK = "https://desk.unykorn.org";
 export const RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
-export const CONTRACT = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
+// Registry v1 (pre-review, read-only history since ADR-0006). The live registry comes from ANCHOR_REGISTRY, and a
+// registry other than v1 must come with ANCHOR_SEQ_BASE = {"desk":N,"rail":N,"agents":N} (old latest seq per stream).
+export const LEGACY_CONTRACT = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
+export const CONTRACT = process.env.ANCHOR_REGISTRY || LEGACY_CONTRACT;
+export const SEQ_BASE = process.env.ANCHOR_SEQ_BASE ? JSON.parse(process.env.ANCHOR_SEQ_BASE) : null;
+if (CONTRACT.toLowerCase() !== LEGACY_CONTRACT.toLowerCase() && !(SEQ_BASE && ["desk", "rail", "agents"].every((k) => Number.isInteger(SEQ_BASE[k]) && SEQ_BASE[k] > 0)))
+  throw new Error("ANCHOR_REGISTRY is not the v1 registry but ANCHOR_SEQ_BASE is missing or incomplete");
 export const CHAIN_ID = 37332;
 
 // Secrets: an encrypted keystore + its password file, and the desk machine key. Never logged, never on a command line.
@@ -77,13 +83,14 @@ export async function anchorBatch(stream, records, nextCursor) {
   }
   const receipt = await tx.wait(1, 60000);
   if (!receipt || receipt.status !== 1) throw new Error("anchor transaction failed");
-  const seq = Number(await reg.seqOf(streamId));
+  const chainSeq = Number(await reg.seqOf(streamId));
+  const seq = deskSeq(SEQ_BASE, stream, chainSeq);
   await desk("/api/ledger/anchored", {
     stream, seq, root, prev_root: prev.replace(/^0x/, ""), count: leaves.length,
     first_ref: firstRef, last_ref: lastRef, tx: receipt.hash, block: receipt.blockNumber, chain_id: CHAIN_ID, contract: CONTRACT,
     leaves: records.map((r, i) => ({ leaf: leaves[i], ref_type: r.type, ref_id: r.id })),
     next_cursor: nextCursor || null,
   });
-  console.log(new Date().toISOString(), `${stream}: recorded ${leaves.length} as batch #${seq} in block ${receipt.blockNumber}`);
+  console.log(new Date().toISOString(), `${stream}: recorded ${leaves.length} as batch #${seq} (on-chain seq ${chainSeq}) in block ${receipt.blockNumber}`);
   return { seq, block: receipt.blockNumber, root };
 }

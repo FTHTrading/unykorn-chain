@@ -6,11 +6,12 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, Wallet, Contract, id as keccakText, keccak256, toUtf8Bytes, formatEther } from "ethers";
-import { desk } from "./core.mjs";
+import { desk, CONTRACT, SEQ_BASE } from "./core.mjs";
+import { deskSeq } from "./lib.mjs";
 
 const UNY_RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
 const BASE_RPC = process.env.BASE_RPC || "https://mainnet.base.org";
-const REGISTRY = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
+const REGISTRY = CONTRACT;
 const KEYSTORE = process.env.CHECKPOINT_KEYSTORE || join(homedir(), ".unykorn", "base-checkpoint.keystore.json");
 const PASSWORD = process.env.CHECKPOINT_PASSWORD_FILE || join(homedir(), ".unykorn", "base-checkpoint.pw");
 const dry = process.argv.includes("--dry-run");
@@ -19,7 +20,11 @@ const uny = new JsonRpcProvider(UNY_RPC, 37332, { staticNetwork: true });
 const reg = new Contract(REGISTRY, ["function latestRoot(bytes32) view returns (bytes32)", "function seqOf(bytes32) view returns (uint256)"], uny);
 const block = await uny.getBlock("latest");
 const streams = {};
-for (const s of ["desk", "rail", "agents"]) streams[s] = { seq: Number(await reg.seqOf(keccakText(s))), root: await reg.latestRoot(keccakText(s)) };
+// seq = the desk's continuous numbering (ADR-0006); same as the on-chain seq for the v1 registry.
+for (const s of ["desk", "rail", "agents"]) {
+  const chainSeq = Number(await reg.seqOf(keccakText(s)));
+  streams[s] = { seq: chainSeq ? deskSeq(SEQ_BASE, s, chainSeq) : 0, root: await reg.latestRoot(keccakText(s)) };
+}
 const summary = { chain: "UnyKorn Chain", chainId: 37332, registry: REGISTRY, block: block.number, blockHash: block.hash, streams };
 const canonical = JSON.stringify(summary);
 const digest = keccak256(toUtf8Bytes(canonical));

@@ -54,3 +54,25 @@ export function verifyProof(leaf, proof, root) {
   }
   return h.toString("hex") === root;
 }
+
+// Registry v2 (ADR-0006): a new AnchorRegistry restarts each stream at on-chain seq 1, and seq 1 is a seed that restates
+// the old registry's latest root (old seq N). The desk keeps one continuous numbering per stream:
+//   desk seq = N + on-chain seq - 1,   on-chain seq = desk seq - N + 1.
+// base = { stream: N } for the v2 registry; empty or null for the old registry (seq passes through unchanged).
+function baseOf(base, stream) {
+  if (!base || base[stream] === undefined) return null;
+  const n = base[stream];
+  if (!Number.isInteger(n) || n < 1) throw new Error(`bad seq base for ${stream}`);
+  return n;
+}
+export function deskSeq(base, stream, chainSeq) {
+  if (!Number.isInteger(chainSeq) || chainSeq < 1) throw new Error("bad on-chain seq");
+  const n = baseOf(base, stream);
+  return n === null ? chainSeq : n + chainSeq - 1;
+}
+export function onchainSeq(base, stream, seq) {
+  const n = baseOf(base, stream);
+  if (n === null) return seq;
+  if (!Number.isInteger(seq) || seq < n) throw new Error(`desk seq ${seq} is older than the v2 seed for ${stream}`);
+  return seq - n + 1;
+}

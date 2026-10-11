@@ -25,3 +25,27 @@ test("a tampered leaf or wrong root fails verification", () => {
   assert.equal(verifyProof(leaves[1], merkleProof(leaves, 1), sha256("other")), false);
   assert.throws(() => merkleRoot([]));
 });
+
+import { deskSeq, onchainSeq } from "./lib.mjs";
+
+test("registry v2: desk seq continues the old numbering; the seed (new seq 1) restates old seq N", () => {
+  const base = { desk: 13, rail: 10, agents: 1 };
+  assert.equal(deskSeq(base, "desk", 1), 13);
+  assert.equal(deskSeq(base, "desk", 2), 14);
+  assert.equal(deskSeq(base, "rail", 5), 14);
+  assert.equal(deskSeq(base, "agents", 2), 2);
+  assert.equal(onchainSeq(base, "desk", 14), 2);
+  for (let s = 1; s < 50; s++) assert.equal(onchainSeq(base, "rail", deskSeq(base, "rail", s)), s);
+});
+
+test("registry v2: no base (old registry) means seq passes through unchanged", () => {
+  assert.equal(deskSeq({}, "desk", 7), 7);
+  assert.equal(deskSeq(null, "desk", 7), 7);
+});
+
+test("registry v2: a bad base is refused, never guessed", () => {
+  assert.throws(() => deskSeq({ desk: 0 }, "desk", 2));
+  assert.throws(() => deskSeq({ desk: 1.5 }, "desk", 2));
+  assert.throws(() => deskSeq({ desk: 13 }, "desk", 0));
+  assert.throws(() => onchainSeq({ desk: 13 }, "desk", 12));
+});
