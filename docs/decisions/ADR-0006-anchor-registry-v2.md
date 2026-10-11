@@ -1,6 +1,6 @@
 # ADR-0006: AnchorRegistry v2 (Ownable2Step), v1 kept as read-only history
 
-- **Status:** Proposed. Kevan's go ("go uny and contract", 2026-10-11) was passed to this agent by the Operator. The deploy has NOT been run yet. The v2 address and seed transactions get recorded in a successor note when it runs.
+- **Status:** Accepted and deployed 2026-10-11 ~05:48Z on Kevan's direct go in the Operator session ("go uny and contract"). v2 = `0xbd755333f1b6159bf48a930b61589ca5bc45318f` (deployer/owner/writer 0x6a77…6fbd). Seeds: desk tx 0x321a8bb3…5f57 (block 37851), rail tx 0x17b2400d…5dbd (37853), agents tx 0x5e87bdec…b1e0 (37855); all checks true (v2 seq 1, roots equal v1, v1 unchanged, owner/writer = deployer). Service drop-ins: ANCHOR_REGISTRY + ANCHOR_SEQ_BASE {desk:13, rail:10, agents:1} on unykorn-anchor and unykorn-checkpoint. First post-cutover cycle ran clean (nothing new); first v2 batch posts at the next desk activity. Explorer deployed (shows v1 until the first v2 batch). Full deploy output: ADR-0006-deploy-output-2026-10-11.json. Open: AR-03, move ownership to a hardware wallet (Kevan).
 - **Date:** 2026-10-11
 - **Deciders:** Kevan, Claude
 - **Scope:** EVM record chain (Besu QBFT, chainId 37332)

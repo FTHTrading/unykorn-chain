@@ -1,0 +1,40 @@
+  "agents": {
+   "v1_seq": 1,
+   "root": "0x9ae8553f8e0c5e5382388a22834d8dbaeef1647edd04c3eb87b0062e563f9e5c",
+   "count": 22
+  }
+ },
+ "seeds": {
+  "desk": {
+   "tx": "0x321a8bb3ea243b0b2f810b11e4def4f886ac07c440e76b4641d2b2765d7e5f57",
+   "block": 37851
+  },
+  "rail": {
+   "tx": "0x17b2400db9ad82854c2fff1eaaa1dec9d5c2d248a819b279ec021454709b5dbd",
+   "block": 37853
+  },
+  "agents": {
+   "tx": "0x5e87bdec1d2d13a8403f05b41e6a59cb19db82e8bbd257ae410feecc8d7de1b0",
+   "block": 37855
+  }
+ },
+ "checks": {
+  "desk": {
+   "v2_seq_is_1": true,
+   "v2_root_eq_v1_root": true,
+   "v1_unchanged": true
+  },
+  "rail": {
+   "v2_seq_is_1": true,
+   "v2_root_eq_v1_root": true,
+   "v1_unchanged": true
+  },
+  "agents": {
+   "v2_seq_is_1": true,
+   "v2_root_eq_v1_root": true,
+   "v1_unchanged": true
+  },
+  "owner_is_deployer": true,
+  "writer_is_deployer": true
+ }
+}
