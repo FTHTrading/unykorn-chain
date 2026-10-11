@@ -6,3 +6,27 @@ contracts/broadcast/
 node_modules/
 *.key
 *.pw
+# Skipper — machine-local artifacts (hook scratch + derived index), never commit
+.claude/.skipper-*
+.skipper/*
+!.skipper/receipts/
+
+# Secrets, keys and local data: never commit (added 2026-10-11 before first private GitHub backup)
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.key
+*.pem
+*.pw
+*.p12
+*.pfx
+*.kek
+*.phrase*
+*keystore*.json
+secrets/
+secrets.json
+cdp_api_key*
+data/
+.wrangler/
+node_modules/
