@@ -49,3 +49,19 @@ test("registry v2: a bad base is refused, never guessed", () => {
   assert.throws(() => deskSeq({ desk: 13 }, "desk", 0));
   assert.throws(() => onchainSeq({ desk: 13 }, "desk", 12));
 });
+
+import { brokersHeadRecord } from "./lib.mjs";
+test("brokers: one record per new verified receipt-chain head, none when unchanged", () => {
+  const v = { verified: true, length: 110, head: "a".repeat(64), firstAt: "2026-09-12T06:35:36.660Z", lastAt: "2026-09-30T03:55:43.574Z", brokenAt: null };
+  const r = brokersHeadRecord(v, {});
+  assert.equal(r.type, "receipt-head");
+  assert.equal(r.id, "110@" + "a".repeat(16));
+  assert.equal(r.at, v.lastAt);
+  assert.deepEqual(r.row, { source: "rwa.unykorn.org/api/v1/receipts/verify", length: 110, head: v.head, first_at: v.firstAt, last_at: v.lastAt });
+  assert.equal(brokersHeadRecord(v, { head: v.head }), null);
+  assert.equal(brokersHeadRecord({ ...v, length: 0, head: "0".repeat(64) }, {}), null);
+});
+test("brokers: a broken or malformed chain throws instead of recording", () => {
+  assert.throws(() => brokersHeadRecord({ verified: false, length: 5, head: null, brokenAt: { seq: 3, reason: "x" } }, {}), /does not verify.*seq 3/);
+  assert.throws(() => brokersHeadRecord({ verified: true, length: 5, head: "zz" }, {}), /malformed/);
+});

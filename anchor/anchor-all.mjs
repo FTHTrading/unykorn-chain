@@ -1,9 +1,11 @@
-// Every 15 minutes: record new desk activity, new x402/MPP payment receipts and changed ERC-8004 agent cards on UnyKorn Chain.
+// Every 15 minutes: record new desk activity, new x402/MPP payment receipts, changed ERC-8004 agent cards and the
+// introducer network's receipt-chain head on UnyKorn Chain.
 import { anchorBatch, desk, loadState, saveState, chainHeight } from "./core.mjs";
-import { sha256, canonical } from "./lib.mjs";
+import { sha256, canonical, brokersHeadRecord } from "./lib.mjs";
 
 const RAIL = "https://twin.unykorn.org";
 const BATCH = 400;
+const BROKERS_VERIFY = "https://rwa.unykorn.org/api/v1/receipts/verify";
 
 async function deskStream() {
   const p = await desk("/api/ledger/pending");
@@ -74,8 +76,19 @@ async function agentsStream() {
   saveState("agents", state);
 }
 
+// Introducer network: record the verified head of its receipt hash chain whenever it moves.
+async function brokersStream() {
+  const r = await fetch(BROKERS_VERIFY, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error(`brokers verify answered ${r.status}`);
+  const state = loadState("brokers", {});
+  const rec = brokersHeadRecord(await r.json(), state);
+  if (!rec) return console.log(new Date().toISOString(), "brokers: head unchanged");
+  await anchorBatch("brokers", [rec]);
+  saveState("brokers", { head: rec.row.head, length: rec.row.length });
+}
+
 const failed = [];
-for (const [name, fn] of [["desk", deskStream], ["rail", railStream], ["agents", agentsStream]]) {
+for (const [name, fn] of [["desk", deskStream], ["rail", railStream], ["agents", agentsStream], ["brokers", brokersStream]]) {
   try { await fn(); } catch (e) { failed.push(name); console.error(new Date().toISOString(), `${name} stream failed: ${e.message}`); }
 }
 // Heartbeat: lets the desk (and the AWS watchdog through /api/chain-health) alarm if blocks stop or recording fails.

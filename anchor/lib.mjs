@@ -76,3 +76,16 @@ export function onchainSeq(base, stream, seq) {
   if (!Number.isInteger(seq) || seq < n) throw new Error(`desk seq ${seq} is older than the v2 seed for ${stream}`);
   return seq - n + 1;
 }
+
+// Introducer network (brokers.unykorn.org): its receipts are a sha256 hash chain, so recording the current head on
+// UnyKorn Chain commits to every earlier receipt without publishing any counterparty data. Returns null when the
+// head has not moved; throws when the chain fails its own verification (record nothing, report it — HEARTH Rule 10).
+export function brokersHeadRecord(v, state) {
+  if (!v || v.verified !== true) throw new Error(`brokers receipt chain does not verify (broken at seq ${v && v.brokenAt ? v.brokenAt.seq : "?"})`);
+  if (!Number.isInteger(v.length) || v.length < 0 || !/^[0-9a-f]{64}$/.test(String(v.head))) throw new Error("brokers verify response is malformed");
+  if (v.length === 0 || (state && state.head === v.head)) return null;
+  return {
+    type: "receipt-head", id: `${v.length}@${v.head.slice(0, 16)}`, at: v.lastAt,
+    row: { source: "rwa.unykorn.org/api/v1/receipts/verify", length: v.length, head: v.head, first_at: v.firstAt, last_at: v.lastAt },
+  };
+}
