@@ -1,0 +1,15 @@
+Warning: This is a nightly build of Foundry. It is recommended to use the latest stable version. To mute this warning set `FOUNDRY_DISABLE_NIGHTLY_WARNING` in your environment. 
+
+No files changed, compilation skipped
+
+Ran 7 tests for test/AnchorRegistry.t.sol:AnchorRegistryTest
+[PASS] test_emptyAndBadRangeRejected() (gas: 25770)
+[PASS] test_firstAnchorMustHaveZeroPrev() (gas: 16638)
+[PASS] test_onlyOwnerManagesWriters() (gas: 48799)
+[PASS] test_strangerCannotAnchor() (gas: 13710)
+[PASS] test_streamsAreIndependent() (gas: 164079)
+[PASS] test_writerAnchorsAndChains() (gas: 164561)
+[PASS] test_wrongPrevRejected() (gas: 90358)
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 13.11ms (24.19ms CPU time)
+
+Ran 1 test suite in 28.74ms (13.11ms CPU time): 7 tests passed, 0 failed, 0 skipped (7 total tests)

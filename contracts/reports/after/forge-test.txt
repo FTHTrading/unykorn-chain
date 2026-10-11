@@ -1,0 +1,18 @@
+Ran 7 tests for test/AnchorRegistry.t.sol:AnchorRegistryTest
+[PASS] test_emptyAndBadRangeRejected() (gas: 25581)
+[PASS] test_firstAnchorMustHaveZeroPrev() (gas: 16639)
+[PASS] test_onlyOwnerManagesWriters() (gas: 49377)
+[PASS] test_strangerCannotAnchor() (gas: 13647)
+[PASS] test_streamsAreIndependent() (gas: 164079)
+[PASS] test_writerAnchorsAndChains() (gas: 164605)
+[PASS] test_wrongPrevRejected() (gas: 90359)
+Ran 6 tests for test/AnchorRegistry.t.sol:AnchorRegistryOwnershipTest
+[PASS] test_constructorWithoutWriter() (gas: 540466)
+[PASS] test_ownershipTransferIsTwoStep() (gas: 38570)
+[PASS] test_renounceOwnershipIsDisabled() (gas: 13545)
+[PASS] test_setWriterRejectsZeroAddress() (gas: 10742)
+[PASS] test_strangerCannotTransferOwnership() (gas: 13909)
+[PASS] test_unknownSeqReturnsEmptyAnchor() (gas: 16189)
+Ran 1 test for test/AnchorRegistry.t.sol:AnchorRegistryChainFuzzTest
+[PASS] testFuzz_chainStaysLinked(bytes32,uint8,bytes32) (runs: 5000, μ: 972058, ~: 517971)
+Ran 3 test suites in 421.04ms (424.49ms CPU time): 14 tests passed, 0 failed, 0 skipped (14 total tests)

@@ -1,0 +1,46 @@
+
+src\AnchorRegistry.sol
+   8:1  warning  Missing @author tag in contract 'AnchorRegistry'                                                                                         use-natspec
+  18:5  warning  Missing @notice tag in variable 'owner'                                                                                                  use-natspec
+  19:5  warning  Missing @notice tag in variable 'isWriter'                                                                                               use-natspec
+  20:5  warning  Missing @notice tag in variable 'seqOf'                                                                                                  use-natspec
+  23:5  warning  Missing @notice tag in event 'Anchored'                                                                                                  use-natspec
+  23:5  warning  Missing @param tag in event 'Anchored'                                                                                                   use-natspec
+  23:5  warning  Mismatch in @param names for event 'Anchored'. Expected: [stream, seq, root, prevRoot, count, firstRef, lastRef], Found: []              use-natspec
+  23:5  warning  GC: [count] on Event [Anchored] could be Indexed                                                                                         gas-indexed-events
+  23:5  warning  GC: [firstRef] on Event [Anchored] could be Indexed                                                                                      gas-indexed-events
+  23:5  warning  GC: [lastRef] on Event [Anchored] could be Indexed                                                                                       gas-indexed-events
+  24:5  warning  Missing @notice tag in event 'WriterSet'                                                                                                 use-natspec
+  24:5  warning  Missing @param tag in event 'WriterSet'                                                                                                  use-natspec
+  24:5  warning  Mismatch in @param names for event 'WriterSet'. Expected: [writer, allowed], Found: []                                                   use-natspec
+  24:5  warning  GC: [allowed] on Event [WriterSet] could be Indexed                                                                                      gas-indexed-events
+  25:5  warning  Missing @notice tag in event 'OwnerChanged'                                                                                              use-natspec
+  25:5  warning  Missing @param tag in event 'OwnerChanged'                                                                                               use-natspec
+  25:5  warning  Mismatch in @param names for event 'OwnerChanged'. Expected: [previousOwner, newOwner], Found: []                                        use-natspec
+  39:5  warning  Explicitly mark visibility in function (Set ignoreConstructors to true if using solidity >=0.7.0)                                        func-visibility
+  48:5  warning  Missing @notice tag in function 'setWriter'                                                                                              use-natspec
+  48:5  warning  Missing @param tag in function 'setWriter'                                                                                               use-natspec
+  48:5  warning  Mismatch in @param names for function 'setWriter'. Expected: [writer, allowed], Found: []                                                use-natspec
+  54:5  warning  Missing @notice tag in function 'transferOwnership'                                                                                      use-natspec
+  54:5  warning  Missing @param tag in function 'transferOwnership'                                                                                       use-natspec
+  54:5  warning  Mismatch in @param names for function 'transferOwnership'. Expected: [newOwner], Found: []                                               use-natspec
+  62:5  warning  Missing @notice tag in function 'anchor'                                                                                                 use-natspec
+  62:5  warning  Mismatch in @param names for function 'anchor'. Expected: [stream, root, prevRoot, count, firstRef, lastRef], Found: [stream, prevRoot]  use-natspec
+  62:5  warning  Missing @return tag in function 'anchor'                                                                                                 use-natspec
+  62:5  warning  Mismatch in @return names for function 'anchor'. Expected: [seq], Found: []                                                              use-natspec
+  75:5  warning  Missing @notice tag in function 'getAnchor'                                                                                              use-natspec
+  75:5  warning  Missing @param tag in function 'getAnchor'                                                                                               use-natspec
+  75:5  warning  Mismatch in @param names for function 'getAnchor'. Expected: [stream, seq], Found: []                                                    use-natspec
+  79:5  warning  Missing @notice tag in function 'latestRoot'                                                                                             use-natspec
+  79:5  warning  Missing @param tag in function 'latestRoot'                                                                                              use-natspec
+  79:5  warning  Mismatch in @param names for function 'latestRoot'. Expected: [stream], Found: []                                                        use-natspec
+
+✖ 34 problems (0 errors, 34 warnings)
+
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ===>      NEW  500+ Formal Verification security checks → Free scan: https://bit.ly/dowsers     <=== │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ===>  Smart contract Audits by Protofire  |  Book a https://calendly.com/vitaliy-chernov/30min  <=== │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
