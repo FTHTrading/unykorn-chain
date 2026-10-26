@@ -12,6 +12,23 @@ FORGE-CLASS: entity=UnyKorn LLC  sec=CRITICAL  claims=MARKETING  custody=NONE
              hearth=TOUCHES (receipt logs)  chain=ISSUE (sudo/council extrinsics, setCode)  surface=PUBLIC
 ```
 
+## 0. Decision log
+
+- **2026-10-26, Kevan in this thread:** approach A approved; spec approved; plan for phases 1 and 2 requested.
+- **2026-10-26, relayed by the "HSBC/Future Tech holdings integration" session, UNCONFIRMED in this thread until
+  Kevan says so here:** "Option A: all three keys and the Object Lock mirror in the one AWS account, gated on the
+  root key fix." Consequences written into this spec: the rail receipt key moves to AWS KMS, not GCP KMS (AWS KMS
+  key spec `ECC_NIST_EDWARDS25519`, signing algorithm `ED25519_SHA_512` with `MessageType: RAW`, verified
+  2026-10-26 against the AWS KMS service model; the earlier "AWS lacks Ed25519" rationale was wrong and is
+  withdrawn); single-account simplicity is the chosen control; GATE-11 (root access key deleted, Identity Center
+  only) is the one cloud precondition for every phase that touches AWS. Three tightening points accepted:
+  (1) the key-fetch path fails closed as phase 0; (2) key validity is judged at the on-chain anchor time of the
+  batch that contains the receipt, never at the receipt's own timestamp; (3) Object Lock in Compliance mode on a
+  dedicated bucket, short initial retention lengthened later, nothing with personal data in it.
+- **Same relay:** the LinkedIn replies wait until phases 1 and 2 are live; AWS-side resources (bucket, KMS keys)
+  are created by the HSBC/FTH session after GATE-11, and this workstream tells it before any AWS resource is
+  created; every public sentence goes through `~/.claude/rules/11-public-posting-gate.md`.
+
 ## 1. Why
 
 Two compliance readers asked the same question on LinkedIn (Richard Boccius, 10 Oct; Hamna Altaf, 18 Sep):
@@ -76,7 +93,7 @@ Success criteria are the acceptance tests in §8.
 | Role | Holder | Signs | Where the key lives |
 |---|---|---|---|
 | Council member (x3) | Kevan, Stephen, UnyKorn ops | Council proposals and votes; key enrollment attestations | Hardware wallet (Ledger, Polkadot app, sr25519/ed25519). The ops member is a hardware wallet held by the ops lead, not a server key |
-| Rail receipt issuer | rail process | payment and prove receipts | 30-day operational Ed25519 key; phase 1 a file on the rail, phase 4 GCP KMS `EC_SIGN_ED25519` (HSM level) in `unykorn-secure-vault-2026` |
+| Rail receipt issuer | rail process | payment and prove receipts | 30-day operational Ed25519 key; phase 1 a file on the rail, phase 4 AWS KMS `ECC_NIST_EDWARDS25519` (`ED25519_SHA_512`, `MessageType: RAW`) in the UnyKorn AWS account; the public key is exported once per rotation and enrolled like any other key |
 | UNY anchor writer | anchor service | `anchor.anchor` extrinsics | Substrate keystore on the rail now; rotated per 4.3; set via Council from spec 102 |
 | EVM anchor writer / registry owner | anchor service | AnchorRegistry v2 `anchor()` | keystore on the rail now; owner moves to a 2-of-3 Safe on the record chain (AR-03), writer stays a rotated hot key |
 | Base checkpoint signer | checkpoint service | one daily self-transfer on Base | AWS KMS `ECC_SECG_P256K1` after GATE-11 (root key retired, IAM roles); until then the keystore, enrolled in `keys` so the window is explicit |
@@ -105,7 +122,11 @@ A leaf is the canonical JSON (RFC 8785) of one key event, hashed like every othe
 - `revoke` is signed by a Council member only (the compromised key must not be needed to revoke it).
 - The rail's `/prove/keys` returns the full list with windows and status, generated from the same events it
   submits to the stream, and `verdict()` accepts a receipt if `signature.key_id` was enrolled and not revoked
-  at `receipt.at`. The current single-key check is removed.
+  at the receipt's **anchor time**: the finalized block time of the UnyKorn Chain batch whose leaf is this
+  receipt (read from the desk/explorer anchor rows). A receipt not yet in a finalized batch (the first anchor
+  interval after issue) gets `time_basis: "pending_anchor"`, a signature check only, and never the word
+  Verified; the receipt's own `at` is shown but is not the basis of the verdict. The current single-key check
+  is removed.
 - Payment receipts already carry `signature_key_id` into the `rail` stream (anchor-uny-all.mjs line 83), so the
   join between a receipt batch and the key that signed it is already on chain.
 - Writer and checkpoint keys are enrolled the same way (`role` = `uny-anchor-writer`, `evm-anchor-writer`,
@@ -166,9 +187,12 @@ bundles/YYYY-MM-DD/
 
 Destinations, both outside the rail host:
 
-- **AWS S3, bucket `unykorn-backups-...` (exists), Object Lock in Compliance mode, 1-year retention**: nobody,
-  including the account root, can delete or overwrite inside the window. Precondition GATE-11 (root key
-  retired, deployer role, no root console use).
+- **AWS S3, a dedicated bucket `genesis402-bundles` created with Object Lock enabled, Compliance mode, initial
+  default retention 90 days** (lengthened later by F-KC-4; Compliance retention can be extended, never shortened,
+  so the first setting is deliberately short): nobody, including the account root, can delete or overwrite
+  inside the window. Bundles hold only the public receipt view (what `/receipts` already serves), never a
+  personal-data field. Precondition GATE-11 (root access key deleted, Identity Center only). The bucket and
+  its IAM user are created by the HSBC/FTH session, which owns the AWS-side pieces; this workstream uploads only.
 - **Third-party IPFS pin** (a pinning service under contract, not UnyKorn hardware): the CID of each bundle
   is content-addressed, so the hash and the location are the same thing. Arweave is the alternative if a
   permanent copy is wanted later (founder flag F-KC-3, cost).
@@ -218,10 +242,11 @@ day: hash, CID, S3 version, on-chain leaf, "download and rebuild" instructions).
 
 | Phase | Work | Runtime change | Needs Kevan's go for |
 |---|---|---|---|
+| 0 (day 1) | key-fetch fails closed: `loadIssuer()` throws when the key file is missing instead of generating one; `/prove/keys` returns 503 `issuer_key_missing` in that state; one rail release on its own | none | rail deploy |
 | 1 (days 1-5) | `keys` and `bundles` streams in `anchor-uny-all.mjs`; rail key-event log, `/prove/keys` list with windows, time-aware `verdict()`; remove generate-on-missing; first rotation retires the 09-30 key; proof site Keys section | none | first rotation (chain=ISSUE write of a keys batch), rail deploy |
-| 2 (days 3-10) | nightly bundler; S3 Object Lock bucket config; pinning-service account; `bundles` leaves; `g402-rebuild` tool + README; proof site Bundles section | none | S3 Object Lock (irreversible retention), pinning contract (spend), rail deploy |
+| 2 (days 3-10; deploy after GATE-11) | nightly bundler; dedicated Object Lock bucket (HSBC/FTH session creates it after GATE-11); pinning-service account; `bundles` leaves; `g402-rebuild` tool + README; proof site Bundles section | none | GATE-11 closed, S3 Object Lock (irreversible retention), pinning contract (spend), rail deploy |
 | 3 (days 5-14) | spec 102: `WriterOrigin`, `pallet_multisig`; rehearsal on local 4-validator net; `setMembers`, `setKey(multisig)`; writer key rotation via Council | yes (`setCode`) | setCode, setMembers, setKey, each one |
-| 4 (after GATE-11) | Base checkpoint key to AWS KMS secp256k1; rail issuer to GCP KMS Ed25519; EVM registry owner to 2-of-3 Safe (AR-03) | none | KMS key creation, Safe ceremony |
+| 4 (after GATE-11) | Base checkpoint key to AWS KMS `ECC_SECG_P256K1`; rail issuer to AWS KMS `ECC_NIST_EDWARDS25519`; UNY anchor writer stays a rotated Substrate key (no KMS sr25519); EVM registry owner to 2-of-3 Safe (AR-03). All in the one UnyKorn AWS account | none | KMS key creation (HSBC/FTH session creates, this workstream is told first), Safe ceremony |
 | 5 (later) | `pallet-keys` typed storage replacing the JSON leaves; `sudo.removeKey` (ADR-0004 D) | yes | setCode, removeKey |
 
 Claims allowed at the end of each phase (marketing-copy ADR to follow, ADR-0003 wording updated):
@@ -258,8 +283,11 @@ Claims allowed at the end of each phase (marketing-copy ADR to follow, ADR-0003 
   decision (retire or harden). Nothing in this design references them.
 - **F-KC-2** Who is the third Council member (ops) and which hardware wallet model; Stephen's consent.
 - **F-KC-3** Pinning service choice and spend; Arweave yes/no.
-- **F-KC-4** S3 Object Lock retention length (1 year proposed; longer is irreversible cost).
-- **F-KC-5** GATE-11 must close before phase 4; phase 2's S3 bucket is configured by the deployer role, not root.
+- **F-KC-4** S3 Object Lock retention: 90 days at creation, lengthened later (Compliance retention only ever grows).
+- **F-KC-5** GATE-11 (root access key deleted, Identity Center only) must close before any AWS resource in this
+  design is created; the HSBC/FTH session creates them and is told first.
+- **F-KC-6** The all-AWS decision above was relayed by another session; Kevan confirms it in this thread before
+  phase 2 or 4 touches AWS.
 
 ## 10. Dependencies and sources
 
