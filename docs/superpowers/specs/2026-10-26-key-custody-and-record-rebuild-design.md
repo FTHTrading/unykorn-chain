@@ -15,9 +15,10 @@ FORGE-CLASS: entity=UnyKorn LLC  sec=CRITICAL  claims=MARKETING  custody=NONE
 ## 0. Decision log
 
 - **2026-10-26, Kevan in this thread:** approach A approved; spec approved; plan for phases 1 and 2 requested.
-- **2026-10-26, relayed by the "HSBC/Future Tech holdings integration" session, UNCONFIRMED in this thread until
-  Kevan says so here:** "Option A: all three keys and the Object Lock mirror in the one AWS account, gated on the
-  root key fix." Consequences written into this spec: the rail receipt key moves to AWS KMS, not GCP KMS (AWS KMS
+- **2026-10-26, relayed by the "HSBC/Future Tech holdings integration" session and CONFIRMED by Kevan in this
+  thread the same day** ("Confirmed: all three keys and the Object Lock mirror in the one AWS account, GATE-11
+  first. Execute the plan subagent-driven, each extrinsic and deploy on my go."): "Option A: all three keys and
+  the Object Lock mirror in the one AWS account, gated on the root key fix." Consequences written into this spec: the rail receipt key moves to AWS KMS, not GCP KMS (AWS KMS
   key spec `ECC_NIST_EDWARDS25519`, signing algorithm `ED25519_SHA_512` with `MessageType: RAW`, verified
   2026-10-26 against the AWS KMS service model; the earlier "AWS lacks Ed25519" rationale was wrong and is
   withdrawn); single-account simplicity is the chosen control; GATE-11 (root access key deleted, Identity Center
@@ -286,8 +287,7 @@ Claims allowed at the end of each phase (marketing-copy ADR to follow, ADR-0003 
 - **F-KC-4** S3 Object Lock retention: 90 days at creation, lengthened later (Compliance retention only ever grows).
 - **F-KC-5** GATE-11 (root access key deleted, Identity Center only) must close before any AWS resource in this
   design is created; the HSBC/FTH session creates them and is told first.
-- **F-KC-6** The all-AWS decision above was relayed by another session; Kevan confirms it in this thread before
-  phase 2 or 4 touches AWS.
+- **F-KC-6** RESOLVED 2026-10-26: Kevan confirmed the all-AWS decision in this thread (section 0).
 
 ## 10. Dependencies and sources
 
