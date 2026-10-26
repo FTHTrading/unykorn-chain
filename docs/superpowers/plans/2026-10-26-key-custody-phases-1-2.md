@@ -32,6 +32,8 @@ Each repo gets its own branch `feat/key-custody-p1` (phase 1) and `feat/key-cust
 - Canonical JSON is RFC 8785 (JCS) via the existing `canonicalize()` in `_ops_receipt_sign.cjs`; anchor leaves use `leafOf(type,row) = sha256("unykorn-leaf-v1:" + type + ":" + canonical(row))` from `anchor-uny/lib.mjs`. Do not add a third canonicalizer.
 - Key validity is a half-open window judged at the receipt's **anchor time** `T` (the `at` of the finalized UnyKorn Chain batch whose leaf is the receipt): valid when `valid_from <= T < valid_to`, and `revoke.effective <= T` makes it invalid regardless of the window. A receipt with no finalized batch yet is `time_basis: 'pending_anchor'`: signature checked, validity provisional, never "Verified". The receipt's own `at` is never the basis of a verdict (spec decision log, tightening point 2).
 - Cloud: one AWS account only. No AWS resource (bucket, IAM user, KMS key) is created by this workstream; the HSBC/FTH session creates them after GATE-11 closes and is told before, in writing, what is needed (name, policy, region). Tasks that need a resource stop at that hand-off.
+- Work happens in the per-repo worktrees named in the ledger (`.superpowers/sdd/2026-10-26-key-custody-phases-1-2/progress.md`). The rail worktree is based on branch `rail-stellar-1` (d7bf9b0), the branch the live release 1025a-stellar was staged from; `main` is not the live code. The only deployed copy of the UNY anchor helpers is `unykorn-substrate/unykorn/anchor-uny`; copies under other repos are stale and must not be edited.
+- Rail test conventions: unit tests are `node --test <file>_test.cjs`; the `*_http_test.cjs` files are PASS/FAIL scripts that start the real server on a random port and need `npm ci --ignore-scripts` in the worktree first. Node 24 locally; the rail runs Node 22, so use nothing newer than Node 22 APIs.
 - Nothing is posted publicly from any task. The two LinkedIn replies wait for Tasks 9 and 17 to be live and then go through `~/.claude/rules/11-public-posting-gate.md` (check file in `war-room/outbox/posts/`, forbidden-strings grep, sha256, Kevan posts).
 - Key ids keep the existing form `g402-key-` + first 16 hex of SHA-256 of the SPKI DER of the public key.
 - Forbidden words anywhere in served copy or code comments that render: "HSM", "MPC", "threshold", "tamper-proof", "immutable", "anchored" (ADR-0003), "decentralized", "censorship-resistant" (ADR-0004), any retired entity name. Allowed phase-1 and phase-2 sentences are spec section 7, verbatim.
@@ -62,10 +64,13 @@ Inputs the spec implies but no task's tests exercised at first pass. Each line n
 **Interfaces:**
 - Produces: `loadIssuer()` throws `Error('issuer_key_missing')` when `issuer.key.pem` is absent and writes nothing. `GET /prove/keys` and `GET /prove/stats` answer `503 { error: 'issuer_key_missing' }` in that state, and the guardian gets a `crit` alert `issuer_key_missing` (reuse the alert path `signInPlace` already triggers). Everything else unchanged; this is the whole phase 0 release.
 
+- [ ] **Step 0: Read-only chain facts for the ledger** — Run through `https://chain.unykorn.ai/api/uny` (JSON-RPC `state_getStorage`): `Council.Members` (key `0xaebd463ed9925c488c112434d61debc0ba7fb8745735dc3be2a2c61a72c39e78`) and `Sudo.Key` (key `0x5c0d1176a568c1f92944340dbfed9e9c530ebca703c85910e7164cb7d1c9e47b`). Expected today: Members `null` (empty), Sudo.Key one 32-byte account. Paste both results into the report file; they go into the ship receipt and the spec's Today table.
+
 - [ ] **Step 1: Write the failing tests**
 
 ```js
 test('loadIssuer throws when the key file is missing and creates no file', () => { process.env.PROVE_DIR = tmp; assert.throws(() => P.loadIssuer(), /issuer_key_missing/); assert.deepEqual(fs.readdirSync(tmp), []); });
+test('registryEntry does not mint a key either', () => { assert.throws(() => P.registryEntry(), /issuer_key_missing/); assert.deepEqual(fs.readdirSync(tmp), []); });
 test('loadIssuer still loads an existing key', () => { writeKey(tmp); assert.match(P.loadIssuer().keyId, /^g402-key-[0-9a-f]{16}$/); });
 test('/prove/keys is 503 issuer_key_missing without a key', async () => { /* request helper from _ops_credits_http_test.cjs; assert status 503, body.error */ });
 ```
@@ -102,11 +107,13 @@ Expected: `14c83c3142970e35221ecb1b5399c8126bb2f2f703c6a047ec6ab89212977249`
 Run: `cd unykorn/anchor-uny && npm run test:unit`
 Expected: all pass (merkle parity tests).
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 4: Fix the two docs that contradict the live state** — `unykorn/anchor-uny/README.md` line "Status: **LOCAL/DEMO** … No production job calls this yet" becomes "Status: **REAL**. Runs on the Oracle host as `unykorn-anchor-uny.service` every 15 minutes (desk, rail, agents, truth-ledger-v1 streams) since 2026-10-10; the EVM record chain job runs in parallel." Find the second with `grep -rn "local rehearsal only" docs unykorn --include=*.md` (the validator-set upgrade doc) and change that sentence to say spec 101 is live on UnyKorn Chain Beta since 2026-10-10 with 8 validators. No other doc edits.
+
+- [ ] **Step 5: Commit**
 
 ```bash
-git add unykorn/anchor-uny/anchor-uny-all.mjs
-git commit -m "anchor-uny: sync anchor-uny-all.mjs with the deployed 2026-10-25 copy (truth-ledger-v1 stream, --dry)"
+git add unykorn/anchor-uny/anchor-uny-all.mjs unykorn/anchor-uny/README.md <the validator-set doc>
+git commit -m "anchor-uny: sync anchor-uny-all.mjs with the deployed 2026-10-25 copy (truth-ledger-v1 stream, --dry); docs say what is live"
 ```
 
 ### Task 2: Key-event log and validation module
@@ -292,7 +299,7 @@ git commit -m "rail: verdict accepts any key that was enrolled and unrevoked at 
 **Interfaces:**
 - Consumes: Task 2 (`events`, `list`, `validateEnroll`, `validateRevoke`, `append`, `authorities`, `eventBody`), Task 3 (`registry`, `loadIssuer`), Task 4 (`verdict`).
 - Produces (HTTP):
-  - `GET /prove/keys` → `KeyEntry[]` (all keys, newest first). Backward compatible: the first element is the current key, so existing clients reading `[0]` keep working.
+  - `GET /prove/keys` → `KeyEntry[]` (all keys, newest first). Backward compatible: the first element is the current key, so existing clients reading `[0]` keep working. `GET /.well-known/g402-keys.json` returns the same body (second origin path for the key list; free endpoint).
   - `GET /prove/keys/events?from=N&limit=M` → `{ from, limit, total, events }`, limit capped at 500. Free endpoint.
   - `POST /admin/keys/propose` body `{ role, valid_from?, valid_to? }` → generates a new Ed25519 key into `PROVE_DIR/keys/<keyId>.pem` (mode 600, status `pending`, not yet enrolled), returns `{ event: <enroll without sig_council>, body_hex: eventBody(event).toString('hex') }` with `sig_prev` and `sig_new` already filled. Default window: `valid_from` = now + 15 minutes, `valid_to` = `valid_from` + 30 days.
   - `POST /admin/keys/commit` body `{ key_id, sig_council, enrolled_by }` → validates with `validateEnroll` against `authorities()`, appends, returns `{ seq, keyId }`. Returns 400 with the `reason` on failure and deletes nothing.
@@ -323,7 +330,7 @@ Verify routes change from `receiptSign.verdict(r, prove.registryEntry(), id)` to
 
 - [ ] **Step 4: Run the new tests plus the existing HTTP tests that touch verify**
 
-Run: `node --test packages/fth-x402-site/_ops_keys_http_test.cjs packages/fth-x402-site/_ops_reports_test.cjs packages/fth-x402-site/_ops_receipt_sign_test.cjs`
+Run: `node --test packages/fth-x402-site/_ops_keys_http_test.cjs packages/fth-x402-site/_ops_receipts_paging_test.cjs packages/fth-x402-site/_ops_receipt_sign_test.cjs`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
@@ -389,6 +396,7 @@ git commit -m "rail tools: offline Ed25519 authority keystore and signer for key
 - Consumes: `GET ${RAIL}/prove/keys/events?from=&limit=500` (Task 5).
 - Produces: records `{ type: 'key-event', id: String(e.seq), at: e.at, row: e }` anchored as stream `keys` with state file `uny-keys-state.json` `{ next }` and the same contiguity guards as `truthStream()` (refuse when `total < next` or seq is non-contiguous). Desk receives `stream: "uny:keys"`, `contract: "unykorn_beta"`, `chain_id: 0`, leaves with `ref_type: 'key-event'`, `ref_id: seq`.
 - Test seam: `anchor-uny-all.mjs` currently runs at import. Extract the four stream functions plus `keysStream` into `streams.mjs` exporting `makeStreams({ fetch, desk, write, loadState, saveState, RAIL, TRUTH })` and keep `anchor-uny-all.mjs` as the thin runner; tests inject a mock `fetch` and a recording `write`.
+- **EVM side, same task (so the Base checkpoint covers the stream):** in `C:\Users\Kevan\dev\blockchain\unykorn-chain` (branch `spec/key-custody-record-rebuild`, no worktree), add the same `keysStream` to `anchor/anchor-all.mjs` using `anchorBatch('keys', records)` from `anchor/core.mjs` with state file `anchor-keys-state.json`, and make `anchor/checkpoint-base.mjs` digest `process.env.CHECKPOINT_STREAMS` (comma list; default `desk,rail,agents,brokers,keys,bundles`) instead of the hard-coded three. A stream with on-chain seq 0 appears in the summary as `{ seq: 0, root: 0x00…00 }` so the digest shape is stable before the first batch. Tests: `anchor/streams.test.mjs` (mock fetch; same three cases as the UNY side) and `anchor/checkpoint-streams.test.mjs` (the summary object lists exactly the configured streams in order; default list is the six names). Existing `anchor/lib.test.mjs` still passes.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -434,6 +442,7 @@ git commit -am "explorer: labels for signing-key and receipt-bundle streams"
 - Consumes: rail `GET /prove/keys` and `GET /prove/keys/events`; D1 `anchor_leaves WHERE stream='uny:keys'` and `anchors`.
 - Produces: `GET /api/keys` → `{ keys: [{ keyId, role, status, valid_from, valid_to, enrolled_seq, enrolled_leaf: { stream:'uny:keys', seq, block, tx } | null, revoked: { effective, leaf } | null }], generated_at }`, cached 60 s. Pure function `keysView(railKeys, railEvents, leafRows, anchorRows)` exported from `keys.js`.
 - Page: a "Keys" card listing each key with window and status and a link to the enrollment leaf on chain. Copy uses only the phase-1 sentence from spec section 7. The verify result line "Signing key … published key" becomes "Signed by `<keyId>`, valid at the time (`<status>`)".
+- The explorer's own pasted-receipt check currently passes only a key with `status: active`; it becomes time-aware: look the key up in the full list by `key_id` and judge it at the batch anchor time with the same half-open rule (`valid_from <= at < valid_to`, revocation wins); with no batch yet, show "pending anchor" and never "Verified". Test: a receipt under a retired key inside its window verifies; the same receipt with an anchor time after `valid_to` does not.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -468,7 +477,9 @@ test('served page contains no forbidden word', async () => { for (const w of ['H
 - [ ] **Step 7: Acceptance test 5** — Run: journal line `uny:keys: recorded 2 as batch #1 in block N (finalized)`; then `node unykorn/anchor-uny/test/recompute-root.mjs --stream keys --from https://twin.unykorn.org/prove/keys/events` (write this 30-line script in Task 7 if not present) Expected: root printed equals `Anchor.Anchors(blake2("keys"), 1).root` read over `chain.unykorn.ai/api/uny`.
 - [ ] **Step 8: Acceptance test 3 (rehearsed on a staging key, not the live issuer)**: enroll a third key with a 1-hour window, revoke it with `effective` = now, sign one test receipt with it on the blue/green idle instance, verify → `valid:false`, reason names the revocation. Record the receipt id.
 - [ ] **Step 9: Acceptance test 9** — SHA-256 of `ledger.jsonl`, `ledger.sqlite` after; equal to before except for appended rows (compare line counts and that the before-content is a prefix). Write results into the ship receipt, add the RECORDS.md line, witness the receipt hash (rules/10 step 3) when Kevan funds the 0.001 USDC.
-- [ ] **Step 10: Commit the ship receipt** in this repo — `git commit -am "ship receipt 1026a-keys: first rotation live, acceptance tests 1,2,3,5,9"`
+- [ ] **Step 9b: Base digest covers the keys stream** — on the rail, as the anchor user: `node /opt/unykorn-chain/anchor/checkpoint-base.mjs --dry-run` Expected: the printed summary's `streams` object has a `keys` entry (seq 0 or higher) alongside `desk`, `rail`, `agents`, `brokers`, `bundles`.
+- [ ] **Step 9c: Destroy the retired key's copies (Kevan's go, irreversible)** — after the retired key's `valid_to` has passed: list every `issuer.key.pem` under `C:\Users\Kevan\GitHub_Audit\UnyKorn-X402-aws` and `C:\Users\Kevan\.g402-wt` with its key id computed from the public key (22 files on 2026-10-26: one with the live id `g402-key-abd1d4075c8eeded` in the main checkout, 21 stray test keys); record each path and the SHA-256 of each public key in the ship receipt; then delete them, and on the rail move the retired PEM out of `data/prove/` to a root-only archive or delete it per Kevan's word. Verify afterwards that `find` returns nothing and that `loadIssuer()` in each worktree now throws (fail-closed from Task 0) instead of minting.
+- [ ] **Step 10: Commit the ship receipt** in this repo — `git commit -am "ship receipt 1026a-keys: first rotation live, acceptance tests 1,2,3,5,9, retired key copies destroyed"`
 
 The LinkedIn replies to Richard and Hamna are not sent at Task 9; they wait for Task 17 as well, then go through the posting gate. After Task 9 the first allowed sentence of spec section 7 may be used. Write it into `ADR-0024-key-history-copy.md` in the rail repo `docs/decisions/` as a successor to ADR-0003 (approved and forbidden strings), same task, same commit.
 
@@ -547,7 +558,8 @@ test('flipping one byte in receipts.jsonl changes bundle_sha256 and fails manife
 - Consumes: Tasks 10, 11, 12.
 - Produces:
   - `runNightly({ day = yesterdayUtc(), deps }): Promise<{ day, bundle_sha256, cid, s3_key, s3_version_id, skipped: boolean }>` — builds the bundle; if `index.has(day)` with the same `bundle_sha256` → `skipped: true`, no upload, no new index line (Review Focus 5); otherwise upload to S3 **and** IPFS, and only when both succeed append one line to `PROVE_DIR/bundles/index.jsonl`: `{ seq, day, bundle_sha256, manifest_sha256, cid, s3_key, s3_version_id, s3_etag, counts, at }`. If either upload fails, nothing is appended and the process exits 1 (the timer retries next night; `Persistent=true` also runs a missed night).
-  - `GET /bundles?from=N&limit=M` → `{ from, limit, total, bundles: index lines }` paged like key events.
+  - Same run, after the bundle: `ledger.backup(path.join(PROVE_DIR, 'backups', 'ledger-' + day + '.sqlite'))`, uploaded with `putS3` under prefix `private/` only (no IPFS, no stream leaf); its SHA-256 is added to the index line as `ledger_backup_sha256` and its S3 version as `ledger_backup_s3_version_id`. A backup upload failure fails the night like a bundle upload failure. Local backups older than 7 days are deleted after the next successful upload.
+  - `GET /bundles?from=N&limit=M` → `{ from, limit, total, bundles: index lines }` paged like key events (the `private/` backup fields are included; they carry no secret, only hashes and ids).
   - Alert: when the newest index line is older than 48 hours, `rail-guardian.cjs` raises `warn` `bundle_stale` (one new check in its existing checks list).
 
 - [ ] **Step 1: Write the failing tests** — second run for the same day is `skipped:true` and index length unchanged; S3 failure → rejects and index unchanged; IPFS failure → rejects and index unchanged; success appends exactly one line with `seq` incremented; `/bundles` pages.
@@ -562,7 +574,7 @@ test('flipping one byte in receipts.jsonl changes bundle_sha256 and fails manife
 
 **Interfaces:**
 - Consumes: `GET ${RAIL}/bundles?from=&limit=500`.
-- Produces: records `{ type: 'bundle', id: String(b.seq), at: b.at, row: b }` on stream `bundles`, state `uny-bundles-state.json`, same contiguity guards as `keysStream`.
+- Produces: records `{ type: 'bundle', id: String(b.seq), at: b.at, row: b }` on stream `bundles`, state `uny-bundles-state.json`, same contiguity guards as `keysStream`. EVM side in the same task: `bundlesStream` in `unykorn-chain/anchor/anchor-all.mjs` (state `anchor-bundles-state.json`), tests in `anchor/streams.test.mjs`; `bundles` is already in the default `CHECKPOINT_STREAMS` from Task 7.
 
 - [ ] **Step 1: Write the failing tests** — mirrors Task 7's three `keysStream` tests for `bundlesStream`.
 - [ ] **Step 2: Run to verify fail**, **Step 3: Implement**, **Step 4: Run to verify pass** (`npm test`; `node --check anchor-uny-all.mjs`).
@@ -636,6 +648,7 @@ After Task 17 the second allowed sentence of spec section 7 may be used; add it 
 
 - **Spec coverage, phases 1 and 2:** 4.2 keys stream → Tasks 2, 5, 7; 4.3 rotation → Tasks 3, 5, 6, 9; 4.5 mirror and rebuild → Tasks 10 to 15, 17; 4.6 proof site → Tasks 8, 16; section 6 failure paths → Tasks 2, 3, 4, 10, 13, 15; section 7 claims → ADR-0024 in Tasks 9 and 17; section 8 tests 1, 2, 3, 5, 9 → Task 9, tests 6, 7, 9 → Task 17, test 4 → Task 5, test 8 is phase 3 (not in this plan).
 - **Deviations from the spec, stated:** `sig_council` in phase 1 is produced by a configured authority keystore on the laptop (Task 6), not by a Council member's hardware wallet, because Council membership is set in phase 3; the field names are unchanged so phase 3 only swaps the signer. The bundle's `checkpoint.json` reads the desk/explorer checkpoint of the record chain (what Base covers), as the spec says; UnyKorn Chain batches are checked against chain state directly.
+- **Amended 2026-10-26 after the HSBC/FTH live-inventory review:** Task 0 reads Council.Members and Sudo.Key and tests that `registryEntry` cannot mint; Task 1 fixes the two substrate docs; Task 5 adds `/.well-known/g402-keys.json`; Tasks 7 and 14 add the EVM-side streams and `CHECKPOINT_STREAMS` so the Base digest covers them; Task 8 makes the explorer's own key check time-aware; Task 9 destroys the retired key's laptop copy and 21 stray test keys on Kevan's go; Task 13 mirrors the nightly SQLite backup to the private prefix; rail base corrected to `rail-stellar-1`.
 - **Amended 2026-10-26 after the relayed decision (spec section 0):** Task 0 added (fail-closed key fetch ships alone first); `verdict` and `g402-rebuild` judge key validity at the batch anchor time, with `pending_anchor` for an unanchored receipt (Tasks 4, 5, 15); the mirror bucket is dedicated, Compliance, 90-day initial retention, created by the HSBC/FTH session after GATE-11 (Tasks 12, 17); no AWS resource is created here; the LinkedIn replies wait for Task 17 and the posting gate. Phase 4 (KMS) is outside this plan and now targets AWS KMS `ECC_NIST_EDWARDS25519` for the receipt key.
 - **Type consistency:** `KeyEntry` (Task 2) is the type returned by `registry()` (Task 3), consumed by `verdict` (Task 4), served by `/prove/keys` (Task 5), read by the explorer (Task 8) and by `rebuild` from `key-events.jsonl` (Task 15). `validAt` signature is identical in Tasks 2, 4, 5. Stream names `keys`/`bundles` on chain, `uny:keys`/`uny:bundles` on the desk and explorer, everywhere.
 - **Review Focus:** all five lines have a test in the task named.

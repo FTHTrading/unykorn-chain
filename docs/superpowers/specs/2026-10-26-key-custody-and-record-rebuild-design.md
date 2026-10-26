@@ -38,13 +38,13 @@ Chain disappears. Verified 2026-10-26 (public nodes, rail code, war-room receipt
 
 | Surface | Today | Label |
 |---|---|---|
-| Rail receipt key | one Ed25519 PEM on the Oracle host (`_ops_prove.cjs`), id `g402-key-abd1d4075c8eeded`, live since 2026-09-30; `/prove/keys` lists one key; `verdict()` rejects any other key id, so a rotation would fail every prior receipt | REAL, single key |
+| Rail receipt key | one Ed25519 PEM on the Oracle host (`_ops_prove.cjs`), id `g402-key-abd1d4075c8eeded`; signing code live since 2026-09-25 (`SIGNING_SINCE`), this key file's birth time on the host 2026-09-30 (UNVERIFIED until read there); **a second copy of the same private key sits on the laptop** (`GitHub_Audit\UnyKorn-X402-aws\packages\fth-x402-site\data\prove\issuer.key.pem`, created 2026-09-13, git-ignored; key id recomputed 2026-10-26), plus 21 stray issuer keys with other ids in laptop worktrees, minted by the generate-on-missing path; `/prove/keys` lists one key and `registryEntry()` would publish a fresh key if the file vanished; `verdict()` rejects any other key id, so a rotation would fail every prior receipt | REAL, single key, two hosts |
 | UNY anchor writer | sr25519 JSON keystore + password file in `/etc/unykorn-chain/anchor/` | REAL, single key |
 | EVM anchor writer / registry owner | `keystore.json` on the same host; AnchorRegistry v2 owner = writer (ADR-0006, open item AR-03) | REAL, single key |
 | Base checkpoint wallet | `base-checkpoint.keystore.json` + `.pw` on the same host | REAL, single key |
-| UnyKorn Chain Root | `Sudo.Key` = one account (storage read over chain.unykorn.ai/api/uny, spec 101) | REAL, single key |
+| UnyKorn Chain Root | `Sudo.Key` = one account `0x8057e8…7319` (storage read over chain.unykorn.ai/api/uny, spec 101); its secret is in the laptop Docker volume `unykorn-build:/work/uny-beta/secrets.json` (docs/ops/aws-node-use1.md); `Council.Members` read 2026-10-26 = empty (unseated) | REAL, single key, Council empty |
 | Receipt ledger copy | `ledger.sqlite` on the rail; `ledger.backup()` has no caller; only same-host deploy backups | ABSENT |
-| Base | one keccak digest per day of the EVM record chain's state (block, hash, latest root per stream); preimage published at desk `/api/ledger/checkpoint` | REAL |
+| Base | one keccak digest per day of the EVM record chain's state (block, hash, latest root per stream) for the streams `desk`, `rail`, `agents` only (`anchor/checkpoint-base.mjs:27`); `brokers` and `truth-ledger-v1` are outside the digest today; preimage published at desk `/api/ledger/checkpoint` | REAL, partial coverage |
 
 Every item in the "Today" column is true of the live system and none of it is HSM, MPC or quorum. The design
 below makes the stronger statements true, one at a time, each verifiable from outside.
@@ -133,6 +133,13 @@ A leaf is the canonical JSON (RFC 8785) of one key event, hashed like every othe
 - Writer and checkpoint keys are enrolled the same way (`role` = `uny-anchor-writer`, `evm-anchor-writer`,
   `base-checkpoint`); their on-chain authorization (Council `set_writer`, Safe owner change) is the second,
   native record.
+- The `keys` and `bundles` streams are written to **both** chains: UnyKorn Chain by `anchor-uny-all.mjs`
+  (the only deployed copy of the anchor helpers is `unykorn-substrate/unykorn/anchor-uny`) and the EVM record
+  chain by `anchor/anchor-all.mjs` in this repo, and `checkpoint-base.mjs` digests every stream the registry
+  holds (`CHECKPOINT_STREAMS`, default `desk,rail,agents,brokers,keys,bundles`), so the daily Base digest
+  covers key history and bundle hashes. Without the EVM side the Base checkpoint would not cover them.
+- The key list is not single-origin: the rail serves it at `/prove/keys` and `/.well-known/g402-keys.json`,
+  and the explorer mirrors it at `/api/keys`, each read from the on-chain stream where possible.
 
 ### 4.3 Rotation protocol (every 30 days or on demand)
 
@@ -149,8 +156,13 @@ A leaf is the canonical JSON (RFC 8785) of one key event, hashed like every othe
    key; `verdict()` marks receipts signed after `effective` as invalid and receipts before it as valid but
    `revoked_key: true` with the revocation leaf linked.
 
-The first run of this protocol retires `g402-key-abd1d4075c8eeded` (live since 2026-09-30) and is itself the
-proof that rotation works.
+7. Destruction: once a retired key's `valid_to` has passed, every copy of its private key is destroyed, on the
+   host and on the laptop, and the ship receipt records each path removed and the SHA-256 of the public key.
+   Destruction is irreversible and happens only on Kevan's go.
+
+The first run of this protocol retires `g402-key-abd1d4075c8eeded` for two reasons: it has signed since
+September with no window, and a copy of it lives on the laptop. The rotation plus the destruction of that
+laptop copy (and the 21 stray test keys) is itself the proof that rotation works.
 
 ### 4.4 Quorum control of UnyKorn Chain
 
@@ -163,8 +175,10 @@ requires):
 
 - `pallet-anchor::Config::WriterOrigin` = `RootOrTwoThirdsCouncil` (new associated type; `set_writer` uses it).
 - Add `pallet_multisig` (Polkadot SDK, boring) so a 2-of-3 account exists on chain.
-- Last two sudo actions before the key changes hands: `council.setMembers([Kevan, Stephen, ops])`, then
-  `sudo.setKey(multisig_2of3)`. From then on Root requires two hardware signatures.
+- The Council is empty today (read 2026-10-26), so `council.setMembers([Kevan, Stephen, ops])` is the first
+  sudo action of phase 3 and gets its own go; then `sudo.setKey(multisig_2of3)`. From then on Root requires
+  two hardware signatures. After `setKey`, the old sudo secret in the laptop Docker volume is destroyed with a
+  recorded public-key hash (same rule as 4.3 step 7).
 - `sudo.removeKey` happens at ADR-0004 step D, once Council has a `setCode` path (spec 103, or the SDK's
   `pallet_scheduler` with Council-approved `system.set_code` through `EnsureProportionAtLeast` mapped to Root).
   Until then the multisig is the honest description: "runtime upgrades need two of three signers".
@@ -201,8 +215,12 @@ Destinations, both outside the rail host:
 The `bundles` stream gets one leaf per bundle: `{ day, bundle_sha256, cid, s3_key, s3_version_id, count_receipts,
 count_prove, count_key_events }`. A bundle whose hash is not on chain is not a bundle.
 
-**Rebuild tool** `g402-rebuild` in `FTHTrading/402-truth` (TypeScript, zero runtime deps beyond node:crypto,
-like `@genesis402/verify`): input = a folder of bundles, a UnyKorn Chain read endpoint (chain.unykorn.ai/api/uny
+The same night, `ledger.backup()` (SQLite `VACUUM INTO`) writes `ledger-YYYY-MM-DD.sqlite`; it goes to the
+Object Lock bucket under a separate `private/` prefix only (no IPFS pin, no `bundles` leaf; its SHA-256 is in
+the bundle index line) so the database file itself, not only the exported rows, survives the host.
+
+**Rebuild tool** `g402-rebuild` in `unykorn-control/packages/g402-verify` (published as `@genesis402/verify`;
+TypeScript, zero runtime deps beyond node:crypto): input = a folder of bundles, a UnyKorn Chain read endpoint (chain.unykorn.ai/api/uny
 or any archive node), a Base RPC. It recomputes every leaf, rebuilds every batch root, compares to
 `Anchor.Anchors` on chain, recomputes the daily digest from the record chain summary and compares to the Base
 transaction calldata, verifies every receipt signature against the key that was valid at its time per the
@@ -288,13 +306,22 @@ Claims allowed at the end of each phase (marketing-copy ADR to follow, ADR-0003 
 - **F-KC-5** GATE-11 (root access key deleted, Identity Center only) must close before any AWS resource in this
   design is created; the HSBC/FTH session creates them and is told first.
 - **F-KC-6** RESOLVED 2026-10-26: Kevan confirmed the all-AWS decision in this thread (section 0).
+- **F-KC-7** Issuance pilots outside this spec (per the HSBC/FTH live inventory 2026-10-26): the USDF mainnet
+  issuer is one master key with thresholds 0/0/0 and supply 0, its hardening runbook unexecuted; no mainnet
+  mint-record rule exists. Rule to adopt in the issuance spec: no mainnet mint without an attestation id in
+  the memo and a RECORDS line, enforced in the console that builds the transaction. Public replies must not
+  say role-based mint and burn exist today.
+- **F-KC-8** Destroy the laptop copy of `g402-key-abd1d4075c8eeded` and the 21 stray test keys after the first
+  rotation's `valid_to` (4.3 step 7); irreversible, Kevan's go, paths and public-key hashes in the ship receipt.
 
 ## 10. Dependencies and sources
 
 - `dev/blockchain/unykorn-substrate/unykorn/pallets/anchor/src/lib.rs` (set_writer ensure_root), `unykorn/runtime/configs_unykorn.rs`
   (RootOrTwoThirdsCouncil), ADR-0004, ADR-0006 (this repo), `GitHub_Audit/UnyKorn-X402-aws/packages/fth-x402-site/_ops_prove.cjs`,
   `_ops_receipt_sign.cjs`, `_ops_ledger.cjs`, `docs/decisions/ADR-0003`, war-room `deploys/2026-10-25/anchor-uny-all.mjs`,
-  `besu-node1/unykorn-checkpoint.service`, `anchor/checkpoint-base.mjs` (this repo).
+  `besu-node1/unykorn-checkpoint.service`, `anchor/checkpoint-base.mjs` and `anchor/anchor-all.mjs` (this repo),
+  `unykorn-control/packages/g402-verify`, and the live-inventory review
+  `war-room/orchestrator/dispatch/REVIEW-KEY-CUSTODY-SPEC-vs-LIVE-2026-10-26.md` (HSBC/FTH session).
 - Primary canon (ANVIL): NIST SP 800-57 (key hierarchy, rotation), RFC 6962 (leaf hashing already used),
   RFC 8785 (JCS, already used), Saltzer & Schroeder (least privilege: machines never hold human authority),
   Amazon one-way doors (every chain write is gated).
