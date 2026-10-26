@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test lib.test.mjs"
+    "test": "node --test lib.test.mjs streams.test.mjs checkpoint-streams.test.mjs"
   },
   "dependencies": {
     "ethers": "6.13.4"

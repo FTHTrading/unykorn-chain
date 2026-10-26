@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { JsonRpcProvider, Wallet, Contract, id as keccakText, keccak256, toUtf8Bytes, formatEther } from "ethers";
 import { desk, CONTRACT, SEQ_BASE } from "./core.mjs";
 import { deskSeq } from "./lib.mjs";
+import { streamList, streamEntry, buildSummary } from "./checkpoint-summary.mjs";
 
 const UNY_RPC = process.env.UNYKORN_RPC || "http://100.81.127.25:8545";
 const BASE_RPC = process.env.BASE_RPC || "https://mainnet.base.org";
@@ -21,11 +22,12 @@ const reg = new Contract(REGISTRY, ["function latestRoot(bytes32) view returns (
 const block = await uny.getBlock("latest");
 const streams = {};
 // seq = the desk's continuous numbering (ADR-0006); same as the on-chain seq for the v1 registry.
-for (const s of ["desk", "rail", "agents"]) {
+// Streams come from CHECKPOINT_STREAMS (default desk,rail,agents,brokers,keys,bundles); one with nothing on chain yet is { seq: 0, root: 0x00..00 }.
+for (const s of streamList(process.env)) {
   const chainSeq = Number(await reg.seqOf(keccakText(s)));
-  streams[s] = { seq: chainSeq ? deskSeq(SEQ_BASE, s, chainSeq) : 0, root: await reg.latestRoot(keccakText(s)) };
+  streams[s] = streamEntry(chainSeq, chainSeq ? await reg.latestRoot(keccakText(s)) : null, (n) => deskSeq(SEQ_BASE, s, n));
 }
-const summary = { chain: "UnyKorn Chain", chainId: 37332, registry: REGISTRY, block: block.number, blockHash: block.hash, streams };
+const summary = buildSummary({ chainId: 37332, registry: REGISTRY, block, streams });
 const canonical = JSON.stringify(summary);
 const digest = keccak256(toUtf8Bytes(canonical));
 // calldata: "UNYKORN1" marker (8 bytes) + digest (32 bytes) + block number (8 bytes)
