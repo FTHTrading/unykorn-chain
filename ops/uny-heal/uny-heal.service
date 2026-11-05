@@ -1,0 +1,15 @@
+[Unit]
+Description=UnyKorn self-repair: validators, write-ahead logs, disk, daily checkpoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/uny-heal.env
+ExecStart=/usr/bin/python3 /opt/uny-heal/uny_heal.py
+TimeoutStartSec=600
+# Guard state lives on tmpfs so a full root disk cannot stop the healer; keep it between runs.
+RuntimeDirectory=uny-heal
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Nice=5
