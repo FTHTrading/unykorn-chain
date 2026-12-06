@@ -1,0 +1,64 @@
+name: UnyKorn Chain CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  contracts:
+    name: Contracts (Foundry)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install contract dependencies
+        working-directory: contracts
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and test contracts
+        working-directory: contracts
+        run: |
+          forge build
+          forge test -vvv
+
+  anchor:
+    name: Anchor Workers (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies and run tests
+        working-directory: anchor
+        run: |
+          npm ci --no-audit --no-fund
+          node --test lib.test.mjs
+
+  secret-scan:
+    name: Secret Pattern Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan tracked files for secrets
+        run: |
+          if git grep -n -E "(sk_live_|pk_live_|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)" -- ':!scripts/*' ':!.github/workflows/*'; then
+            echo "ERROR: Potential secret detected."
+            exit 1
+          fi
