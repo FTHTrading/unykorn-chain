@@ -1,4 +1,4 @@
 . analyzed (1 contracts with 102 detectors), 0 result(s) found
-'forge clean' running (wd: C:\Users\Kevan\dev\blockchain\unykorn-chain\contracts)
+'forge clean' running (wd: <REPO_ROOT>\contracts)
 'forge config --json' running
-'forge build --build-info --deny never --skip ./test/** ./script/** --force' running (wd: C:\Users\Kevan\dev\blockchain\unykorn-chain\contracts)
+'forge build --build-info --deny never --skip ./test/** ./script/** --force' running (wd: <REPO_ROOT>\contracts)
