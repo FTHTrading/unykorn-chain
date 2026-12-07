@@ -6,6 +6,6 @@
     "test": "node --test lib.test.mjs"
   },
   "dependencies": {
-    "ethers": "6.13.4"
+    "ethers": "6.17.0"
   }
 }
