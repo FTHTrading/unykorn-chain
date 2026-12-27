@@ -1,7 +1,7 @@
 # Contributing to UnyKorn Chain
 
 Thank you for contributing to UnyKorn Chain. All contributions are governed by the
-[MIT License](LICENSE) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+[LICENSE](LICENSE) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Architectural Invariants
 
